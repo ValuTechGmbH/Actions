@@ -94,6 +94,9 @@ the BOM are listed as *skipped*.
 - *My Stock* is the parts library of the JLCPCB account the API key belongs to: parts bought from JLCPCB,
   ordered through global sourcing, or consigned. Parts you offer for resale are not counted. If it cannot
   be queried, the action warns and leaves the column empty.
+- Prices are the JLCPCB list prices in USD at the tier for the needed quantity. The total covers all checked
+  parts with a price, including those you already own or that are out of stock. It is an estimate: minimum
+  order quantities, assembly and feeder fees, taxes and shipping are not included.
 - Reused sheets need a project saved with KiCad 7 or newer.
 - KiCad 10 design variants are not evaluated; the default variant is checked.
 

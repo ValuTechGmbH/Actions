@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 from .kicad import Component
 from .vendors import PartInfo, Vendor, VendorError
@@ -27,6 +28,15 @@ class Part:
     status: str = ERROR
     info: PartInfo | None = None
 
+    @property
+    def unit_price(self) -> Decimal | None:
+        return self.info.unit_price(self.needed) if self.info else None
+
+    @property
+    def price(self) -> Decimal | None:
+        """Price of the needed quantity."""
+        return None if self.unit_price is None else self.unit_price * self.needed
+
 
 @dataclass
 class Unchecked:
@@ -45,6 +55,14 @@ class Result:
     skipped: list[Unchecked] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+
+    def totals(self) -> dict[str, Decimal]:
+        """Price of all parts by currency. Parts without a price are not included."""
+        totals: dict[str, Decimal] = {}
+        for part in self.parts:
+            if part.price is not None:
+                totals[part.vendor.currency] = totals.get(part.vendor.currency, Decimal(0)) + part.price
+        return totals
 
     def with_status(self, *statuses: str) -> list[Part]:
         return [part for part in self.parts if part.status in statuses]

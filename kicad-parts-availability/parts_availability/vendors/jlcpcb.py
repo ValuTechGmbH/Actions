@@ -13,6 +13,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Iterable, Mapping
+from decimal import Decimal, InvalidOperation
 
 from .base import PartInfo, Vendor, VendorError
 
@@ -33,6 +34,7 @@ class JlcpcbVendor(Vendor):
     id = "jlcpcb"
     name = "LCSC / JLCPCB"
     fields = ("LCSC Part #", "LCSC", "JLCPCB", "JLCPCB Part #")
+    currency = "USD"
 
     def __init__(self, env: Mapping[str, str]) -> None:
         self._credentials = {
@@ -152,7 +154,16 @@ def _part_info(detail: dict) -> PartInfo:
         mpn=str(detail.get("componentModel") or ""),
         description=str(detail.get("description") or ""),
         category=_LIBRARY_TYPES.get(library_type.lower(), library_type),
+        prices=_prices(detail),
     )
+
+
+def _prices(detail: dict) -> tuple[tuple[int, Decimal], ...]:
+    try:
+        tiers = [(int(tier["startQuantity"]), Decimal(str(tier["unitPrice"]))) for tier in detail["priceRanges"] or []]
+    except (KeyError, TypeError, ValueError, InvalidOperation):
+        return ()  # shown as part without price
+    return tuple(sorted(tier for tier in tiers if tier[1] > 0))
 
 
 def _own_part(row: dict) -> PartInfo:

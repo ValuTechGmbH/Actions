@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from decimal import Decimal
 
 
 class VendorError(Exception):
@@ -19,6 +20,15 @@ class PartInfo:
     category: str = ""
     #: Parts of the customer held by the vendor, None if not known.
     own_stock: int | None = None
+    #: Price tiers as (minimum quantity, unit price), sorted by quantity.
+    prices: tuple[tuple[int, Decimal], ...] = ()
+
+    def unit_price(self, quantity: int) -> Decimal | None:
+        """Returns the unit price when buying this quantity, None if there is no price."""
+        if not self.prices:
+            return None
+        # Below the first tier, its price is the best estimate.
+        return next((price for start, price in reversed(self.prices) if start <= quantity), self.prices[0][1])
 
 
 class Vendor(ABC):
@@ -26,6 +36,8 @@ class Vendor(ABC):
     name: str
     #: Symbol properties that may hold the order number, in order of precedence.
     fields: tuple[str, ...]
+    #: Currency of the prices.
+    currency: str
 
     @abstractmethod
     def __init__(self, env: Mapping[str, str]) -> None:

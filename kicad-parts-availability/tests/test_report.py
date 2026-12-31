@@ -4,6 +4,7 @@ import io
 import json
 import tempfile
 import unittest
+from decimal import Decimal
 from pathlib import Path
 from unittest import mock
 
@@ -65,6 +66,24 @@ class CheckTest(unittest.TestCase):
             result = self.check(parts, {"C1": 10, "C2": 0}, quantity)
             self.assertEqual([(p.number, p.status) for p in result.parts], [("C1", status), ("C2", "out_of_stock")])
             self.assertEqual(result.parts[0].needed, 2 * quantity)
+
+    def test_prices(self):
+        parts = [component("R1", LCSC="C1"), component("R2", LCSC="C1"), component("R3", LCSC="C2")]
+        prices = ((1, Decimal("0.5")), (4, Decimal("0.125")))
+        vendor = JlcpcbVendor({})
+        infos = {"C1": PartInfo(9, prices=prices), "C2": PartInfo(9)}
+        with mock.patch.multiple(vendor, lookup=mock.Mock(return_value=infos), own_parts=mock.Mock(return_value={})):
+            result = check("p", parts, [vendor], 2)
+        self.assertEqual([part.price for part in result.parts], [Decimal("0.5"), None])
+        markdown = report.markdown(result)
+        self.assertIn("Parts total: **0.50 USD** (1 without price) · for 2 boards", markdown)
+        self.assertIn("| 0.125 USD | 0.50 USD |", markdown)
+        self.assertIn("| **Total** |", markdown)
+        self.assertIn("<b>0.50 USD</b>", report.html_page(result))
+        self.assertEqual(json.loads(report.json_text(result))["totals"], {"USD": 0.5})
+
+    def test_total_is_omitted_without_prices(self):
+        self.assertNotIn("otal", report.markdown(self.check([component("R1", LCSC="C1")], {"C1": 1})))
 
     def test_conflicting_fields(self):
         result = self.check([component("R1", JLCPCB="C2", LCSC="C1")], {"C1": 1})

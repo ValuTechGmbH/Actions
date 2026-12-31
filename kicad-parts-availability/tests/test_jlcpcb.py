@@ -2,6 +2,7 @@ import io
 import json
 import unittest
 import urllib.error
+from decimal import Decimal
 from email.message import Message
 from unittest import mock
 
@@ -68,6 +69,23 @@ class JlcpcbTest(unittest.TestCase):
             request.get_header("Authorization"),
             r'^JOP appid="app",accesskey="access",nonce="[A-Za-z0-9]{32}",timestamp="\d+",signature="[^"]+"$',
         )
+
+    def test_prices(self):
+        tiers = [
+            {"startQuantity": 10, "endQuantity": -1, "unitPrice": 0.0005},
+            {"startQuantity": 2, "endQuantity": 9, "unitPrice": 1.5},
+        ]
+        details = [
+            {"componentCode": "C1", "stockCount": 5, "priceRanges": tiers},
+            {"componentCode": "C2", "stockCount": 5, "priceRanges": None},
+            {"componentCode": "C3", "stockCount": 5, "priceRanges": [{"price": 1}]},
+        ]
+        self.urlopen.side_effect = [answer(details)]
+        parts = self.vendor.lookup(["C1", "C2", "C3"])
+        prices = [parts["C1"].unit_price(quantity) for quantity in (1, 2, 9, 10, 500)]
+        self.assertEqual(prices, [Decimal(text) for text in ("1.5", "1.5", "1.5", "0.0005", "0.0005")])
+        self.assertIsNone(parts["C2"].unit_price(1))
+        self.assertIsNone(parts["C3"].unit_price(1))
 
     def test_batches(self):
         self.urlopen.side_effect = lambda *args, **kwargs: answer([])
