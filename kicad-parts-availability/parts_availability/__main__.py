@@ -41,6 +41,9 @@ def run(env: Mapping[str, str]) -> int:
     quantity = env.get("INPUT_BOARD_QUANTITY", "").strip() or "1"
     if not quantity.isdecimal() or int(quantity) < 1:
         raise ConfigError(f"input board-quantity must be a positive whole number, not '{quantity}'")
+    own_stock = env.get("INPUT_OWN_STOCK", "").strip().lower() or "true"
+    if own_stock not in ("true", "false"):
+        raise ConfigError(f"input own-stock must be true or false, not '{own_stock}'")
     names = [name.strip().lower() for name in (env.get("INPUT_VENDORS") or "jlcpcb").split(",") if name.strip()]
     unknown = [name for name in names if name not in VENDORS]
     if unknown or not names:
@@ -48,7 +51,7 @@ def run(env: Mapping[str, str]) -> int:
     vendors = [VENDORS[name](env) for name in dict.fromkeys(names)]
 
     project = find_project(Path(path))
-    result = check(project.stem, read_components(project), vendors, int(quantity))
+    result = check(project.stem, read_components(project), vendors, int(quantity), own_stock == "true")
 
     directory = Path(env.get("INPUT_REPORT_DIR") or "parts-availability-report")
     directory.mkdir(parents=True, exist_ok=True)

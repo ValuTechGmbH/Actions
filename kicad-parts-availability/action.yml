@@ -22,6 +22,12 @@ inputs:
     description: Number of boards to build. Stock is compared with the quantity per board times this number.
     required: false
     default: "1"
+  own-stock:
+    description: >-
+      Also show your own parts stored at the vendor. Everyone who can see the workflow run can see these
+      quantities, so set it to "false" in public repositories.
+    required: false
+    default: "true"
   fail-on:
     description: >-
       When to fail the step because of the result. "none" only reports, "unavailable" fails if a part is
@@ -62,6 +68,7 @@ runs:
         INPUT_PROJECT_PATH: ${{ inputs.project-path }}
         INPUT_VENDORS: ${{ inputs.vendors }}
         INPUT_BOARD_QUANTITY: ${{ inputs.board-quantity }}
+        INPUT_OWN_STOCK: ${{ inputs.own-stock }}
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
         INPUT_REPORT_DIR: ${{ runner.temp }}/${{ inputs.artifact-name }}
         JLCPCB_APP_ID: ${{ inputs.jlcpcb-app-id }}

@@ -23,10 +23,41 @@ def component(reference, value="v", **fields):
 
 
 class CheckTest(unittest.TestCase):
-    def check(self, components, stock, quantity=1):
+    def check(self, components, stock, quantity=1, own=None, own_error=None, own_stock=True):
         vendor = JlcpcbVendor({})
-        with mock.patch.object(vendor, "lookup", return_value={n: PartInfo(s) for n, s in stock.items()}):
-            return check("p", components, [vendor], quantity)
+        infos = {number: PartInfo(count) for number, count in stock.items()}
+        own = {number: PartInfo(0, own_stock=count) for number, count in (own or {}).items()}
+        self.own_parts = mock.Mock(return_value=own, side_effect=own_error)
+        with mock.patch.multiple(vendor, lookup=mock.Mock(return_value=infos), own_parts=self.own_parts):
+            return check("p", components, [vendor], quantity, own_stock)
+
+    def test_own_stock(self):
+        parts = [component(f"R{i}", LCSC=f"C{i}") for i in range(1, 7)]
+        result = self.check(parts, {"C1": 9, "C2": 0, "C3": 2, "C4": 0, "C5": 9}, 4, {"C2": 4, "C3": 3, "C6": 5})
+        self.assertEqual(
+            [(p.number, p.status, p.info.stock, p.info.own_stock) for p in result.parts],
+            [
+                ("C1", "available", 9, 0),
+                ("C2", "available", 0, 4),
+                ("C3", "insufficient", 2, 3),
+                ("C4", "out_of_stock", 0, 0),
+                ("C5", "available", 9, 0),
+                ("C6", "available", 0, 5),
+            ],
+        )
+        row = next(line for line in report.markdown(result).splitlines() if "[C2]" in line)
+        self.assertIn("| 4 | 0 | 4 |", row)
+
+    def test_own_stock_error_is_a_warning(self):
+        result = self.check([component("R1", LCSC="C1")], {"C1": 1}, own_error=VendorError("HTTP 403"))
+        self.assertEqual((result.parts[0].status, result.parts[0].info.own_stock), ("available", None))
+        self.assertIn("HTTP 403", result.warnings[0])
+        self.assertEqual(result.errors, [])
+
+    def test_own_stock_can_be_disabled(self):
+        result = self.check([component("R1", LCSC="C1")], {"C1": 1}, own_stock=False)
+        self.own_parts.assert_not_called()
+        self.assertIsNone(result.parts[0].info.own_stock)
 
     def test_status_depends_on_quantity(self):
         parts = [component("R1", LCSC="C1"), component("R2", LCSC="c1"), component("R3", JLCPCB="C2")]
@@ -74,7 +105,8 @@ class MainTest(unittest.TestCase):
         }
         self.log = io.StringIO()
         lookup = mock.patch.object(JlcpcbVendor, "lookup", return_value=infos, side_effect=error)
-        with lookup, mock.patch.dict("os.environ", env, clear=True), contextlib.redirect_stdout(self.log):
+        own_parts = mock.patch.object(JlcpcbVendor, "own_parts", return_value={})
+        with lookup, own_parts, mock.patch.dict("os.environ", env, clear=True), contextlib.redirect_stdout(self.log):
             return main.main()
 
     def test_sample_report(self):
@@ -126,6 +158,7 @@ class MainTest(unittest.TestCase):
             ("INPUT_PROJECT_PATH", "missing"),
             ("INPUT_BOARD_QUANTITY", "0"),
             ("INPUT_FAIL_ON", "always"),
+            ("INPUT_OWN_STOCK", "maybe"),
             ("INPUT_VENDORS", "acme"),
         ):
             with self.subTest(name=name, text=text):

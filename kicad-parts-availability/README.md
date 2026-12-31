@@ -55,6 +55,7 @@ GitHub does not pass secrets to pull requests from forks. The action fails there
 | `jlcpcb-secret-key` | | JLCPCB API secret key |
 | `vendors` | `jlcpcb` | Comma-separated list of vendors to check |
 | `board-quantity` | `1` | Number of boards to build, multiplied with the quantity per board |
+| `own-stock` | `true` | Also show your own parts stored at JLCPCB. Set it to `false` in public repositories, because everyone who can see the run can see the quantities |
 | `fail-on` | `none` | `none`: only report. `unavailable`: fail if a part is short, out of stock or unknown. `any`: also fail on parts without a usable order number |
 | `artifact-name` | `parts-availability-report` | Must be unique within a run, so set it when checking several projects |
 
@@ -78,9 +79,9 @@ The order number is read from the symbol properties. The first one with a valid 
 
 | Status | Meaning |
 | --- | --- |
-| ✅ Available | Stock covers the needed quantity |
-| ⚠️ Not enough stock | Some stock, but less than needed |
-| ❌ Out of stock | No stock |
+| ✅ Available | JLC stock or my stock covers the needed quantity |
+| ⚠️ Not enough stock | Some stock, but neither covers the needed quantity alone |
+| ❌ Out of stock | Neither has any stock |
 | ❓ Unknown part number | The vendor does not know the number |
 | 🚫 Check failed | The vendor could not be queried |
 
@@ -89,7 +90,10 @@ the BOM are listed as *skipped*.
 
 ### Good to know
 
-- The stock is what the JLCPCB API reports for assembly. The LCSC shop can show a different number.
+- *JLC Stock* is what the JLCPCB API reports for assembly. The LCSC shop can show a different number.
+- *My Stock* is the parts library of the JLCPCB account the API key belongs to: parts bought from JLCPCB,
+  ordered through global sourcing, or consigned. Parts you offer for resale are not counted. If it cannot
+  be queried, the action warns and leaves the column empty.
 - Reused sheets need a project saved with KiCad 7 or newer.
 - KiCad 10 design variants are not evaluated; the default variant is checked.
 
@@ -107,6 +111,15 @@ Check the [sample project](sample-project/) locally, with `JLCPCB_APP_ID`, `JLCP
 ```bash
 INPUT_PROJECT_PATH=sample-project python3 -m parts_availability
 ```
+
+### JLCPCB API reference
+
+- [Official basics](https://api.jlcpcb.com/docs/start) and
+  [request signature](https://api.jlcpcb.com/docs/api-request-signature). The endpoint details are not public.
+- [Unofficial transcript of the endpoint documentation](https://github.com/holla2040/hendley/blob/HEAD/docs/api-reference.md),
+  with corrections from live calls. For example, the private library is paged with `currentPage`, not `pageNum`.
+
+### Adding a vendor
 
 To add a vendor, implement `Vendor` from [vendors/base.py](parts_availability/vendors/base.py) and add it to
 `VENDORS` in [vendors/\_\_init\_\_.py](parts_availability/vendors/__init__.py). Then add its credentials to

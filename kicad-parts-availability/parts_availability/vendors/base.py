@@ -17,6 +17,8 @@ class PartInfo:
     mpn: str = ""
     description: str = ""
     category: str = ""
+    #: Parts of the customer held by the vendor, None if not known.
+    own_stock: int | None = None
 
 
 class Vendor(ABC):
@@ -43,3 +45,10 @@ class Vendor(ABC):
 
         Raises VendorError if the vendor cannot be queried or gives an unusable answer.
         """
+
+    def own_parts(self) -> dict[str, PartInfo] | None:
+        """Returns the parts of the customer held by the vendor, with the quantity in own_stock.
+
+        None if the vendor does not offer this. Raises VendorError like lookup.
+        """
+        return None

@@ -36,6 +36,8 @@ jobs:
       - uses: ./kicad-parts-availability
         with:
           project-path: kicad-parts-availability/sample-project
+          # This repository is public.
+          own-stock: false
           jlcpcb-app-id: ${{ secrets.JLCPCB_APP_ID }}
           jlcpcb-access-key: ${{ secrets.JLCPCB_ACCESS_KEY }}
           jlcpcb-secret-key: ${{ secrets.JLCPCB_SECRET_KEY }}

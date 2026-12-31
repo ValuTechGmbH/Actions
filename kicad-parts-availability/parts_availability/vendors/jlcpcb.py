@@ -18,7 +18,12 @@ from .base import PartInfo, Vendor, VendorError
 
 _HOST = "https://open.jlcpcb.com"
 _DETAIL_PATH = "/overseas/openapi/component/getComponentDetailByCode"
+_PRIVATE_PATH = "/overseas/openapi/component/getPrivateComponentLibrary"
 _BATCH_SIZE = 500
+_PAGE_SIZE = 100
+# Parts bought from JLCPCB, ordered through global sourcing, and sent in by the customer. The fourth quantity,
+# idleStock, is left out because these parts are offered for resale.
+_OWN_QUANTITIES = ("jlcpcbParts", "globalSourcingParts", "consignedParts")
 _ATTEMPTS = 3
 _TIMEOUT = 60
 _LIBRARY_TYPES = {"base": "Basic", "expand": "Extended", "preferred": "Preferred"}
@@ -41,12 +46,14 @@ class JlcpcbVendor(Vendor):
     def url(self, number: str) -> str:
         return f"https://jlcpcb.com/partdetail/{number}"
 
-    def lookup(self, numbers: Iterable[str]) -> dict[str, PartInfo]:
+    def _check_credentials(self) -> None:
         missing = [name for name, value in self._credentials.items() if not value]
         if missing:
             inputs = ", ".join(name.lower().replace("_", "-") for name in missing)
             raise VendorError(f"missing credentials, set the action input(s) {inputs}")
 
+    def lookup(self, numbers: Iterable[str]) -> dict[str, PartInfo]:
+        self._check_credentials()
         numbers = list(numbers)
         result = {}
         for start in range(0, len(numbers), _BATCH_SIZE):
@@ -61,6 +68,30 @@ class JlcpcbVendor(Vendor):
                 if isinstance(detail, dict) and detail.get("componentCode"):
                     result[str(detail["componentCode"]).upper()] = _part_info(detail)
         return result
+
+    def own_parts(self) -> dict[str, PartInfo]:
+        self._check_credentials()
+        result: dict[str, PartInfo] = {}
+        page = 1
+        while True:
+            # The documentation calls the page "pageNum", but the server only honors "currentPage".
+            rows = self._post(_PRIVATE_PATH, {"currentPage": page, "pageSize": _PAGE_SIZE})
+            if isinstance(rows, dict):
+                rows = rows.get("list")
+            if rows is None:
+                rows = []
+            if not isinstance(rows, list):
+                raise VendorError("unexpected response format")
+            # There is no total, and requests beyond the end repeat the last page.
+            new = {
+                str(row["componentCode"]).upper(): _own_part(row)
+                for row in rows
+                if isinstance(row, dict) and row.get("componentCode")
+            }
+            if new.keys() <= result.keys():
+                return result
+            result.update(new)
+            page += 1
 
     def _post(self, path: str, payload: dict) -> object:
         # The signature covers the exact bytes that are sent.
@@ -122,6 +153,15 @@ def _part_info(detail: dict) -> PartInfo:
         description=str(detail.get("description") or ""),
         category=_LIBRARY_TYPES.get(library_type.lower(), library_type),
     )
+
+
+def _own_part(row: dict) -> PartInfo:
+    try:
+        # KeyError if the format changed, rather than reporting no stock.
+        quantity = sum(int(row[name] or 0) for name in _OWN_QUANTITIES)
+    except (KeyError, TypeError, ValueError) as error:
+        raise VendorError(f"response contains no usable quantities for {row['componentCode']}") from error
+    return PartInfo(stock=0, mpn=str(row.get("componentModel") or ""), own_stock=quantity)
 
 
 def _unwrap(raw: bytes, trace_id: str | None) -> object:

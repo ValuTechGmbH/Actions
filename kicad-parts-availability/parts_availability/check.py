@@ -50,7 +50,9 @@ class Result:
         return [part for part in self.parts if part.status in statuses]
 
 
-def check(project: str, components: list[Component], vendors: list[Vendor], board_quantity: int) -> Result:
+def check(
+    project: str, components: list[Component], vendors: list[Vendor], board_quantity: int, own_stock: bool = True
+) -> Result:
     result = Result(project, board_quantity)
     used: dict[tuple[str, str], Part] = {}
 
@@ -103,8 +105,21 @@ def check(project: str, components: list[Component], vendors: list[Vendor], boar
         except VendorError as error:
             result.errors.append(f"{vendor.name}: {error}")
             continue
+        own_parts = None
+        if own_stock:
+            try:
+                own_parts = vendor.own_parts()
+            except VendorError as error:
+                # The report is still useful without, and can only understate the availability.
+                result.warnings.append(f"{vendor.name}: my stock could not be queried: {error}")
         for part in parts:
             part.info = infos.get(part.number)
+            if own_parts is not None:
+                own = own_parts.get(part.number)
+                # Parts sent in by the customer are not necessarily in the public library.
+                part.info = part.info or own
+                if part.info:
+                    part.info.own_stock = own.own_stock if own else 0
             part.status = _status(part)
     return result
 
@@ -112,6 +127,8 @@ def check(project: str, components: list[Component], vendors: list[Vendor], boar
 def _status(part: Part) -> str:
     if part.info is None:
         return NOT_FOUND
-    if part.info.stock <= 0:
+    # One of the two has to cover the need alone, as they cannot always be combined in an order.
+    stock = max(part.info.stock, part.info.own_stock or 0)
+    if stock <= 0:
         return OUT_OF_STOCK
-    return AVAILABLE if part.info.stock >= part.needed else INSUFFICIENT
+    return AVAILABLE if stock >= part.needed else INSUFFICIENT

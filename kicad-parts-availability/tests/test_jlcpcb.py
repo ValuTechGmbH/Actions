@@ -74,6 +74,26 @@ class JlcpcbTest(unittest.TestCase):
         self.vendor.lookup([f"C{i}" for i in range(501)])
         self.assertEqual(self.urlopen.call_count, 2)
 
+    def test_own_parts(self):
+        def row(code, **quantities):
+            empty = {"jlcpcbParts": 0, "globalSourcingParts": 0, "consignedParts": None, "idleStock": 0}
+            return {"componentCode": code, "componentModel": "M", **empty, **quantities}
+
+        first = [row("C1", jlcpcbParts=5, consignedParts=2, globalSourcingParts=1, idleStock=100), row("C2")]
+        last = [row("C3", consignedParts=4)]
+        # The server repeats the last page, an empty page ends the list as well.
+        for end in (last, [], None):
+            self.urlopen.side_effect = [answer(first), answer(last), answer(end)]
+            parts = self.vendor.own_parts()
+            self.assertEqual({n: p.own_stock for n, p in parts.items()}, {"C1": 8, "C2": 0, "C3": 4})
+        pages = [json.loads(call.args[0].data)["currentPage"] for call in self.urlopen.call_args_list[-3:]]
+        self.assertEqual(pages, [1, 2, 3])
+
+    def test_own_parts_with_unknown_format(self):
+        self.urlopen.side_effect = [answer([{"componentCode": "C1", "quantity": 3}])]
+        with self.assertRaisesRegex(VendorError, "no usable quantities for C1"):
+            self.vendor.own_parts()
+
     def test_missing_credentials(self):
         with self.assertRaisesRegex(VendorError, "jlcpcb-app-id, jlcpcb-access-key, jlcpcb-secret-key"):
             JlcpcbVendor({}).lookup(["C1"])

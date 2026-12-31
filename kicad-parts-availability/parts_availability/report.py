@@ -20,7 +20,7 @@ LABELS = {
 # Problems first.
 _ORDER = (ERROR, NOT_FOUND, OUT_OF_STOCK, INSUFFICIENT, AVAILABLE)
 
-_PART_HEADERS = ["Status", "Part", "MPN", "References", "Value", "Needed", "Stock", "Library", "Vendor"]
+_PART_HEADERS = ["Status", "Part", "MPN", "References", "Value", "Needed", "JLC Stock", "My Stock", "Library", "Vendor"]
 _OTHER_HEADERS = ["Reference", "Value", "Footprint", "Reason"]
 
 
@@ -38,6 +38,7 @@ def _part_row(part: Part) -> list[str]:
         ", ".join(dict.fromkeys(c.value for c in part.components)),
         str(part.needed),
         str(info.stock) if info else "",
+        str(info.own_stock) if info and info.own_stock is not None else "",
         info.category if info else "",
         part.vendor.name,
     ]
@@ -173,6 +174,7 @@ def _records(result: Result) -> list[dict]:
                 "footprint": ", ".join(dict.fromkeys(c.footprint for c in part.components)),
                 "needed": part.needed,
                 "stock": info.stock if info else None,
+                "own_stock": info.own_stock if info else None,
                 "reason": "",
             }
         )
@@ -191,6 +193,7 @@ def _records(result: Result) -> list[dict]:
                     "footprint": item.component.footprint,
                     "needed": None,
                     "stock": None,
+                    "own_stock": None,
                     "reason": item.reason,
                 }
             )
