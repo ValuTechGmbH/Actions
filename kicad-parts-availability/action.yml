@@ -73,8 +73,15 @@ runs:
       id: upload
       # Also publish the report when the check itself failed.
       if: ${{ always() && steps.check.outputs.report-path != '' }}
+      # The report is also in the job summary, so a full storage quota must not break the build.
+      continue-on-error: true
       uses: actions/upload-artifact@v7
       with:
         name: ${{ inputs.artifact-name }}
         path: ${{ steps.check.outputs.report-path }}
         if-no-files-found: error
+
+    - name: Warn about failed upload
+      if: ${{ always() && steps.upload.outcome == 'failure' }}
+      shell: bash
+      run: echo "::warning title=Parts availability::The report could not be uploaded as artifact, see the job summary instead."

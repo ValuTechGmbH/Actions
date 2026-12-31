@@ -61,6 +61,9 @@ GitHub does not pass secrets to pull requests from forks. The action fails there
 The action always fails if the project cannot be read or a vendor cannot be queried, so that a broken
 check is never mistaken for a good result.
 
+If the artifact cannot be uploaded, for example because the storage quota is used up, the action only
+warns. The report is still on the result page, and `artifact-url` is empty.
+
 ### Outputs
 
 `available-count`, `unavailable-count`, `unchecked-count`, `report-path`, `artifact-url`
