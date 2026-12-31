@@ -9,7 +9,7 @@ Reusable GitHub Actions. Each action lives in its own folder with its own README
 Reference an action by its folder:
 
 ```yaml
-- uses: <owner>/<repo>/kicad-parts-availability@main
+- uses: ValuTechGmbH/Actions/kicad-parts-availability@main
 ```
 
 If this repository is private, allow other repositories to use it under

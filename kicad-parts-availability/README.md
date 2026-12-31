@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: <owner>/<repo>/kicad-parts-availability@main
+      - uses: ValuTechGmbH/Actions/kicad-parts-availability@main
         with:
           project-path: hardware/my-board
           jlcpcb-app-id: ${{ secrets.JLCPCB_APP_ID }}
