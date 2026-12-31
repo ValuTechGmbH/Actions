@@ -1,0 +1,40 @@
+name: KiCad Parts Availability
+
+on:
+  push:
+    branches: [main]
+    paths: [kicad-parts-availability/**, .github/workflows/kicad-parts-availability.yml]
+  pull_request:
+    paths: [kicad-parts-availability/**, .github/workflows/kicad-parts-availability.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.x"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python3 -m unittest
+        working-directory: kicad-parts-availability
+
+  # Runs the action itself against the live API. Needs the repository secrets.
+  sample:
+    if: github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./kicad-parts-availability
+        with:
+          project-path: kicad-parts-availability/sample-project
+          jlcpcb-app-id: ${{ secrets.JLCPCB_APP_ID }}
+          jlcpcb-access-key: ${{ secrets.JLCPCB_ACCESS_KEY }}
+          jlcpcb-secret-key: ${{ secrets.JLCPCB_SECRET_KEY }}

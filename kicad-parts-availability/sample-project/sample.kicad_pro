@@ -1,0 +1,30 @@
+{
+  "meta": {
+    "filename": "sample.kicad_pro",
+    "version": 3
+  },
+  "schematic": {
+    "top_level_sheets": [
+      {
+        "filename": "sample.kicad_sch",
+        "name": "sample",
+        "uuid": "2494b010-8d4d-568e-b8ec-5f8079de0827"
+      }
+    ]
+  },
+  "sheets": [
+    [
+      "2494b010-8d4d-568e-b8ec-5f8079de0827",
+      "Root"
+    ],
+    [
+      "f4c3f350-a58a-5ccd-adcf-bbefac37c89c",
+      "LED A"
+    ],
+    [
+      "906a5eef-ac4b-5946-bd57-ef6567fdf439",
+      "LED B"
+    ]
+  ],
+  "text_variables": {}
+}

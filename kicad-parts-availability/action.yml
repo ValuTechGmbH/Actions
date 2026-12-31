@@ -1,0 +1,80 @@
+name: KiCad Parts Availability
+description: Checks the availability of the parts in a KiCad project at LCSC / JLCPCB and publishes a report.
+
+inputs:
+  project-path:
+    description: Folder containing the KiCad project, or the path of a .kicad_pro file.
+    required: true
+  jlcpcb-app-id:
+    description: JLCPCB API app ID. Pass it from a secret.
+    required: false
+  jlcpcb-access-key:
+    description: JLCPCB API access key. Pass it from a secret.
+    required: false
+  jlcpcb-secret-key:
+    description: JLCPCB API secret key. Pass it from a secret.
+    required: false
+  vendors:
+    description: Comma-separated list of vendors to check. Currently supported - jlcpcb.
+    required: false
+    default: jlcpcb
+  board-quantity:
+    description: Number of boards to build. Stock is compared with the quantity per board times this number.
+    required: false
+    default: "1"
+  fail-on:
+    description: >-
+      When to fail the step because of the result. "none" only reports, "unavailable" fails if a part is
+      short, out of stock or unknown to the vendor, "any" also fails on parts without a usable order number.
+    required: false
+    default: none
+  artifact-name:
+    description: Name of the uploaded artifact. Must be unique within a workflow run.
+    required: false
+    default: parts-availability-report
+
+outputs:
+  report-path:
+    description: Folder on the runner containing the HTML, CSV and JSON report.
+    value: ${{ steps.check.outputs.report-path }}
+  available-count:
+    description: Number of distinct parts with enough stock.
+    value: ${{ steps.check.outputs.available-count }}
+  unavailable-count:
+    description: Number of distinct parts that are short, out of stock or unknown to the vendor.
+    value: ${{ steps.check.outputs.unavailable-count }}
+  unchecked-count:
+    description: Number of components without a usable order number (excluding DNP and not-in-BOM components).
+    value: ${{ steps.check.outputs.unchecked-count }}
+  artifact-url:
+    description: Download URL of the report artifact.
+    value: ${{ steps.upload.outputs.artifact-url }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check parts availability
+      id: check
+      shell: bash
+      env:
+        PYTHONPATH: ${{ github.action_path }}
+        PYTHONDONTWRITEBYTECODE: "1"
+        INPUT_PROJECT_PATH: ${{ inputs.project-path }}
+        INPUT_VENDORS: ${{ inputs.vendors }}
+        INPUT_BOARD_QUANTITY: ${{ inputs.board-quantity }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_REPORT_DIR: ${{ runner.temp }}/${{ inputs.artifact-name }}
+        JLCPCB_APP_ID: ${{ inputs.jlcpcb-app-id }}
+        JLCPCB_ACCESS_KEY: ${{ inputs.jlcpcb-access-key }}
+        JLCPCB_SECRET_KEY: ${{ inputs.jlcpcb-secret-key }}
+      run: python3 -m parts_availability
+
+    - name: Upload report
+      id: upload
+      # Also publish the report when the check itself failed.
+      if: ${{ always() && steps.check.outputs.report-path != '' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ steps.check.outputs.report-path }}
+        if-no-files-found: error
